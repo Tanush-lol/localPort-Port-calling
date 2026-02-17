@@ -21,16 +21,33 @@ func main()  {
 			fmt.Println(err)
 			continue
 		}
+		fmt.Println("connection established")
 		
-		inputChannel:=make(chan []byte)
-		go func ()  {
-			inputChannel <- serverInput()
-		}()
+		for{
+			var state int = 1
+			fmt.Println("1.sending message to the client port")
+			fmt.Println("2.quit the connection")
+			fmt.Scanf("%d",&state)
+
+			switch state {
+			case 1:
+				inputChannel:=make(chan []byte)
+				go func ()  {
+				inputChannel <- serverInput()
+				}()
 
 		message:= <-inputChannel
 		_,err=conn.Write(message)
+		
+
+			case 2:
+
+			go hanleConnection(conn)
+			}
+			
+		}
+		
 		//handle the connections
-		go hanleConnection(conn)
 	}
 	
 }
