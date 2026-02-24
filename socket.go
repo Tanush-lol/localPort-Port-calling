@@ -7,76 +7,79 @@ import (
 	"os"
 )
 
-func main()  {
-	ln,err := net.Listen("tcp",":8080")
-	if (err!=nil){
-		fmt.Println(err)
+func main() {
+
+	ln, err := net.Listen("tcp", ":8080")
+	if err != nil {
+		fmt.Println("Error:", err)
 		return
 	}
-	
-	//accepting incomming connections
-	for{
-		conn,err := ln.Accept()
-		if err!= nil{
-			fmt.Println(err)
+	defer ln.Close()
+
+	fmt.Println("Server listening on port 8080")
+
+	for {
+		conn, err := ln.Accept()
+		if err != nil {
+			fmt.Println("Accept error:", err)
 			continue
 		}
-		fmt.Println("connection established")
-		
-		for{
-			var state int = 1
-			fmt.Println("1.sending message to the client port")
-			fmt.Println("2.quit the connection")
-			fmt.Scanf("%d",&state)
 
-			switch state {
-			case 1:
-				inputChannel:=make(chan []byte)
-				go func ()  {
-				inputChannel <- serverInput()
-				}()
+		fmt.Println("New connection established")
 
-		message:= <-inputChannel
-		_,err=conn.Write(message)
-		
-
-			case 2:
-
-			go hanleConnection(conn)
-			}
-			
-		}
-		
-		//handle the connections
+		// Handle each client in a goroutine
+		go handleConnection(conn)
 	}
-	
 }
 
-func hanleConnection(conn net.Conn) {
-
+func handleConnection(conn net.Conn) {
 	defer conn.Close()
-buf := make([]byte, 2) 
-for { 
-	n, err := conn.Read(buf)
-	if n > 0{ 
-			fmt.Print(string(buf[0:n])) // print only the bytes actually read converts buf 				to string 
+
+	// Start goroutine to read client messages
+	go readFromClient(conn)
+
+	reader := bufio.NewReader(os.Stdin)
+
+	for {
+		fmt.Println("\n1. Send message to client")
+		fmt.Println("2. Close connection")
+
+		var state int
+		fmt.Scanf("%d", &state)
+
+		switch state {
+
+		case 1:
+			fmt.Println("Enter message: ")
+			text, _ := reader.ReadString('\n')
+
+			_, err := conn.Write([]byte(text))
+			if err != nil {
+				fmt.Println("Write error:", err)
+				return
+			}
+
+		case 2:
+			fmt.Println("Closing connection...")
+			return
+
+		default:
+			fmt.Println("Invalid option")
 		}
-	if err != nil{ 
-			break // client closed connection -> message finished
-		} 
-	}
-	fmt.Println()
-}
-
-func serverInput() []byte {
-	reader:=bufio.NewReader(os.Stdin)
-	for{
-		fmt.Println("enter string from server ")
-		text,_:=reader.ReadString('\n')
-
-		return []byte(text)
 	}
 }
 
+func readFromClient(conn net.Conn) {
+	buf := make([]byte, 1024)
 
-
+	for {
+		n, err := conn.Read(buf)
+		if n > 0 {
+			fmt.Print("Client: ", string(buf[:n]))
+		}
+		if err != nil {
+			fmt.Println("\nClient disconnected.")
+			return
+		}
+	}
+}
